@@ -1,0 +1,144 @@
+# Every parameter of the node, with its type, its default and what it means. config/delsys_trignosdk.yaml is
+# the file to copy and to fill in. The library has more settings, with good defaults that are rarely changed:
+# delsys_trignosdk_client/types.hpp. One that you need here takes a block in this file and a line in settings.cpp.
+delsys_trignosdk:
+  address:
+    type: string
+    default_value: ""
+    description: "IP address of the Windows computer with the Trigno Control Utility, as 192.168.1.10."
+
+  # --- the sensors ---
+  sensors:
+    type: string_array
+    default_value: ["right_thigh", "right_shank"]
+    description: "The sensors that are used, one or more, with names of your own: letters, digits and _. Each
+      name has its own block, with the five parameters below."
+  __map_sensors:
+    number:
+      type: int
+      default_value: 0
+      description: "Its place in the base, 1 to 16: the number that the Trigno Control Utility shows."
+    mode:
+      type: int
+      default_value: 64
+      description: "What it measures: a number of the manual. 64, only for Avanti: raw EMG at 1259 Hz,
+        accelerometer and gyroscope at 148 Hz. -1: as it is in the sensor. Give all sensors the same rate of
+        the EMG: the base brings a slower one to that of the fastest."
+    muscles:
+      type: string_array
+      default_value: [""]
+      description: "The muscle of each EMG channel, as right_rectus_femoris: an Avanti has one channel, a Duo
+        two, a Quattro four. human_msgs/Muscle has the usual names. An empty text: the name of the sensor."
+    segment:
+      type: string
+      default_value: ""
+      description: "The part of the body that it is on, for its inertial sensor, as right_upper_leg.
+        human_msgs/Segment has the usual names. Empty: the name of the sensor."
+    frame:
+      type: string
+      default_value: ""
+      description: "Name of the axes of its inertial sensor, for the header of its messages. Empty: the name of
+        the node, _ and the name of the sensor."
+
+  # --- the topics ---
+  publish_together:
+    type: bool
+    default_value: true
+    description: "true: all sensors of one moment in one message, on ~/emg and ~/inertial. They arrive
+      together, so none waits for another. false: each sensor has its own topics, ~/<name>/emg and
+      ~/<name>/inertial."
+  publish_inertial:
+    type: bool
+    default_value: true
+    description: "true: also what the inertial sensors measure, when their mode has it."
+
+  # --- the base ---
+  connect_timeout:
+    type: double
+    default_value: 8.0
+    description: "Longest wait for the base, and for each of its answers [s]."
+    validation:
+      gt<>: [0.0]
+  lost_timeout:
+    type: double
+    default_value: 1.0
+    description: "After so long without data a sensor is lost [s]. It loses its calibration already after 0.3 s:
+      nobody knows how it has turned."
+    validation:
+      gt<>: [0.0]
+  critical:
+    type: string_array
+    default_value: ["all"]
+    description: "What must work: all, none, or the names of some sensors. Without such a sensor configure fails; when it
+      is lost later, or its calibration, the node goes to unconfigured. What is not critical is only a warning, and the
+      rest goes on. A sensor that is not critical and comes back sends its data again, and is not calibrated."
+    validation:
+      not_empty<>: []
+  reconnect_attempts:
+    type: int
+    default_value: 0
+    description: "Only with critical none: so often the node connects to a lost base again by itself. Each attempt lasts
+      up to connect_timeout. After it the sensors are not calibrated."
+    validation:
+      gt_eq<>: [0]
+  backwards_compatibility:
+    type: bool
+    default_value: false
+    description: "Fixed rates, whatever the modes of the sensors: EMG at 2000 Hz, or at 1111 Hz without upsampling, and
+      the inertial data at 148 Hz. false: the rates come from the modes, and the slower sensors are resampled to the
+      fastest one."
+  upsampling:
+    type: bool
+    default_value: true
+    description: "Only with backwards_compatibility: EMG at 2000 Hz (true) or at 1111 Hz (false)."
+  time_source:
+    type: string
+    default_value: "estimate"
+    description: "The time of the messages: estimate (when it was measured, from the rate of the radio and the arrivals)
+      or arrival (when it arrived)."
+    validation:
+      one_of<>: [["estimate", "arrival"]]
+
+  # --- the orientation ---
+  filter:
+    type: string
+    default_value: "vqf"
+    description: "Who calculates the orientation: vqf (the filter VQF), complementary (a simple filter that
+      does not learn the offset of the gyroscope; for these two the mode needs both the accelerometer and the
+      gyroscope), device (the sensor itself, in the modes 39, 66, 67, 134, 169 and 170
+      of an Avanti) or none (it is NaN)."
+    validation:
+      one_of<>: [["vqf", "complementary", "device", "none"]]
+  magnetometer:
+    type: bool
+    default_value: false
+    description: "Only for vqf: heading from the magnetometer, which only the modes 8 to 23 have. Steel in the
+      floor or in the device disturbs it. false: from the gyroscope alone, and it drifts slowly."
+
+  # --- the calibration ---
+  calibration_duration:
+    type: double
+    default_value: 3.0
+    description: "How long ~/calibrate_imu measures, with all sensors still, 0.5 to 30 [s]. It takes the offset of the
+      gyroscopes, and the orientation begins again with heading 0."
+    validation:
+      bounds<>: [0.5, 30.0]
+  calibrate_imu_at_connect:
+    type: bool
+    default_value: false
+    description: "true: configure also calibrates: keep the sensors still. false: only ~/calibrate_imu does it."
+
+  # --- /diagnostics ---
+  diagnostics_period:
+    type: double
+    default_value: 1.0
+    description: "Time between two messages on /diagnostics [s]. The node also looks at these moments for
+      sensors that are lost, and tries to connect again."
+    validation:
+      bounds<>: [1.0, 10.0]
+  low_data:
+    type: double
+    default_value: 0.8
+    description: "A warning when less than this part of the data of a sensor arrives, over the last 2 s, 0 to 1."
+    validation:
+      bounds<>: [0.0, 1.0]
